@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+title: "multi2boolean: Circuit-Preserving Mapping from Multilevel to Boolean Dynamics"
+message: "If you use this software in academic work, please cite the accompanying Journal of Theoretical Biology article."
+type: software
+authors:
+  - family-names: Fauré
+    given-names: Adrien
+  - family-names: Kaji
+    given-names: Shizuo
+repository-code: "https://github.com/shizuo-kaji/multi2boolean"
+url: "https://shizuo-kaji.github.io/multi2boolean/"
+license: MIT
+version: 2.0.0
+date-released: "2018-03-01"
+keywords:
+  - boolean-networks
+  - multilevel-networks
+  - gene-regulatory-networks
+  - discrete-dynamical-systems
+  - thomas-conjecture
+preferred-citation:
+  type: article
+  title: "A circuit-preserving mapping from multilevel to Boolean dynamics"
+  authors:
+    - family-names: Fauré
+      given-names: Adrien
+    - family-names: Kaji
+      given-names: Shizuo
+  journal: "Journal of Theoretical Biology"
+  volume: 440
+  start: 71
+  end: 79
+  year: 2018
+  doi: "10.1016/j.jtbi.2017.12.013"

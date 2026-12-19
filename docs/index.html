@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>multi2boolean — Circuit-Preserving Mapping from Multilevel to Boolean Dynamics</title>
+  <meta name="description" content="Interactive web demo and analyzer for circuit-preserving mappings from multilevel to Boolean gene regulatory networks (Fauré &amp; Kaji, Journal of Theoretical Biology 440, 71–79, 2018).">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <h1>
+          <span class="brand-code">multi2boolean</span>
+          <span>A. Fauré &amp; S. Kaji (2018)</span>
+        </h1>
+        <p class="brand-sub" data-i18n="subtitle">Circuit-Preserving Mapping from Multilevel to Boolean Dynamics — Interactive Web Demo</p>
+      </div>
+      <div class="header-actions">
+        <a class="header-link" href="https://doi.org/10.1016/j.jtbi.2017.12.013" target="_blank" rel="noopener">
+          <span data-i18n="paperBtn">Paper (J. Theor. Biol. 2018)</span>
+        </a>
+        <a class="header-link" href="https://github.com/shizuo-kaji/multi2boolean" target="_blank" rel="noopener">
+          <span data-i18n="repoBtn">GitHub Repository</span>
+        </a>
+        <button id="lang-toggle" class="lang-btn" type="button" data-i18n="langToggle">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <!-- Top Model & Method Selector -->
+    <section class="control-bar" aria-label="Model Configuration">
+      <div class="control-grid">
+        <div class="field-group">
+          <label for="preset-select" data-i18n="lblPreset">Benchmark Regulatory Network</label>
+          <select id="preset-select"></select>
+        </div>
+        <div class="field-group">
+          <label for="method-select" data-i18n="lblMethod">Boolean Conversion Method</label>
+          <select id="method-select">
+            <option value="faure-kaji" data-i18n="methodFK">Fauré–Kaji Symmetric B(f̄)</option>
+            <option value="tonello" data-i18n="methodET">Tonello Stepwise (b₀ ∘ f̂ ∘ ψ)</option>
+            <option value="van-ham" data-i18n="methodVH">Van Ham / bioLQM Continuity</option>
+            <option value="straight" data-i18n="methodST">Straight Non-Stepwise (b₀ ∘ f ∘ ψ)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="update-select" data-i18n="lblUpdate">Dynamics Update Scheme</label>
+          <select id="update-select">
+            <option value="asynchronous" data-i18n="modeAsync">Asynchronous (Unitary Grid Graph)</option>
+            <option value="synchronous" data-i18n="modeSync">Synchronous (Parallel Update)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="canonical-select" data-i18n="lblCanonical">Multilevel Representation</label>
+          <select id="canonical-select">
+            <option value="asymptotic" data-i18n="canonAsym">Asymptotic Canonical (f̄)</option>
+            <option value="stepwise" data-i18n="canonStep">Stepwise Canonical (f̂)</option>
+            <option value="raw" data-i18n="canonRaw">Original Input Table (f)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="preset-banner">
+        <div class="preset-info">
+          <div class="preset-title-row">
+            <span id="preset-title" class="preset-title"></span>
+            <span id="preset-category" class="badge badge-cat"></span>
+            <span id="preset-diagnostic" class="badge badge-counter" style="display:none;"></span>
+          </div>
+          <p id="preset-desc" class="preset-desc"></p>
+          <p id="preset-highlight" class="preset-highlight"></p>
+        </div>
+        <div class="kpi-strip">
+          <div class="kpi-box">
+            <div class="kpi-label" data-i18n="kpiMultiStates">Multilevel Space</div>
+            <div id="kpi-multi" class="kpi-val">-</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label" data-i18n="kpiBoolStates">Boolean Space</div>
+            <div id="kpi-bool" class="kpi-val">-</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label" data-i18n="kpiAttractors">Attractors (Stab / Cyc)</div>
+            <div id="kpi-attr" class="kpi-val">-</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label" data-i18n="kpiType1Neg">Type-1 (−) States</div>
+            <div id="kpi-type1" class="kpi-val">-</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-nav" role="tablist">
+      <button class="tab-btn active" type="button" data-target="panel-stg" data-i18n="tabStg">State Transition &amp; Trajectory</button>
+      <button class="tab-btn" type="button" data-target="panel-ig" data-i18n="tabIg">Interaction Graphs &amp; Circuits</button>
+      <button class="tab-btn" type="button" data-target="panel-custom" data-i18n="tabCustom">Model Editor, Generator &amp; I/O</button>
+      <button class="tab-btn" type="button" data-target="panel-theory" data-i18n="tabTheory">Mathematical Formulation &amp; Citation</button>
+    </nav>
+
+    <!-- TAB 1: Side-by-Side State Transition Graphs & Trajectory Simulator -->
+    <section id="panel-stg" class="tab-panel active">
+      <div class="dual-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2 data-i18n="stgMultiTitle">Multilevel State Transition Graph Γ(f)</h2>
+            <span class="card-subtitle" data-i18n="stgClickHint">Click any state node to inspect its ψ-fiber.</span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="canvas-stg-multi" class="stg-canvas"></canvas>
+          </div>
+          <div class="legend-row">
+            <span class="legend-item"><span class="swatch swatch-stable"></span><span data-i18n="legStable">Stable State</span></span>
+            <span class="legend-item"><span class="swatch swatch-cyclic"></span><span data-i18n="legCyclic">Cyclic Attractor</span></span>
+            <span class="legend-item"><span class="swatch swatch-selected"></span><span data-i18n="legSelected">Selected / ψ-Fiber</span></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 data-i18n="stgBoolTitle">Boolean State Transition Graph Γ(F)</h2>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="canvas-stg-bool" class="stg-canvas"></canvas>
+          </div>
+          <div class="legend-row">
+            <span class="legend-item"><span class="swatch swatch-stable"></span><span data-i18n="legStable">Stable State</span></span>
+            <span class="legend-item"><span class="swatch swatch-cyclic"></span><span data-i18n="legCyclic">Cyclic Attractor</span></span>
+            <span class="legend-item"><span class="swatch swatch-selected"></span><span data-i18n="legSelected">Selected / ψ-Fiber</span></span>
+            <span class="legend-item"><span class="swatch swatch-nonadm"></span><span data-i18n="legNonAdm">Non-Admissible (∉ Im b₀)</span></span>
+          </div>
+          <p id="ruet-note" class="card-subtitle" style="display:none; margin:6px 0 0;" data-i18n="legRuetNote"></p>
+        </div>
+      </div>
+
+      <!-- Trajectory & Scrubbing Chart -->
+      <div class="card">
+        <div class="card-header">
+          <h3 data-i18n="simTitle">Asynchronous / Synchronous Trajectory &amp; Fiber Projection Timeline</h3>
+          <span class="card-subtitle" data-i18n="timelineHint">Click or drag along the chart to scrub time t.</span>
+        </div>
+        <div class="sim-toolbar">
+          <button id="btn-play" class="btn btn-primary" type="button" data-i18n="btnPlay">Play</button>
+          <button id="btn-step" class="btn" type="button" data-i18n="btnStep">Step +1</button>
+          <button id="btn-resample" class="btn" type="button" data-i18n="btnResample">New Random Walk</button>
+          <label class="slider-inline">
+            <span data-i18n="lblSpeed">Speed</span>
+            <input id="speed-slider" type="range" min="1" max="5" step="1" value="3">
+            <span id="speed-val">3×</span>
+          </label>
+          <label class="slider-inline">
+            <span data-i18n="lblSteps">Horizon</span>
+            <input id="horizon-slider" type="range" min="8" max="40" step="2" value="18">
+            <span id="horizon-val">18</span>
+          </label>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="canvas-timeline" class="timeline-canvas"></canvas>
+        </div>
+
+        <div class="inspector-grid">
+          <div>
+            <div class="kpi-label" data-i18n="inspSelectedMulti">Multilevel State y = ψ(x)</div>
+            <div id="insp-multi-state" class="mono">-</div>
+          </div>
+          <div>
+            <div class="kpi-label" data-i18n="inspBasin">Attractor / Basin Role</div>
+            <div id="insp-multi-role">-</div>
+          </div>
+          <div>
+            <div class="kpi-label" data-i18n="inspSelectedBool">Selected Boolean State x</div>
+            <div id="insp-bool-state" class="mono">-</div>
+          </div>
+          <div>
+            <div class="kpi-label" data-i18n="inspBasin">Attractor / Basin Role</div>
+            <div id="insp-bool-role">-</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Signed Interaction Graphs, 4-Method Matrix, Circuits & Synthesized Formulas -->
+    <section id="panel-ig" class="tab-panel">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="sim-toolbar" style="margin-bottom:0;">
+          <label class="slider-inline">
+            <select id="ig-scope-select">
+              <option value="local" data-i18n="igScopeLocal">Local Graph G(x) at Selected State</option>
+              <option value="global" data-i18n="igScopeGlobal">Global Union G(M)</option>
+            </select>
+          </label>
+          <label class="slider-inline">
+            <span data-i18n="inspSelectedBool">Selected Boolean State x</span>:
+            <select id="ig-state-select" class="mono"></select>
+          </label>
+          <div class="legend-row" style="margin-top:0; margin-left:auto;">
+            <span class="legend-item"><strong style="color:#15803d;">→ (+)</strong> <span data-i18n="igLegendPos">Activation (+)</span></span>
+            <span class="legend-item"><strong style="color:#b91c1c;">⊣ (−)</strong> <span data-i18n="igLegendNeg">Inhibition (−)</span></span>
+            <span class="legend-item"><strong style="color:#d97706;">●</strong> <span data-i18n="igLegendType1">Active Type-1 Circuit Edge</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dual-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2 data-i18n="igMultiTitle">Multilevel Signed Interaction Graph</h2>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="canvas-ig-multi" class="ig-canvas"></canvas>
+          </div>
+          <h3 style="font-size:0.88rem; margin:12px 0 4px;" data-i18n="circuitsMultiTitle">Multilevel Elementary Circuits &amp; Type-1 Functionality</h3>
+          <ul id="circuits-multi-list" class="circuit-list"></ul>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 data-i18n="igBoolTitle">Converted Boolean Signed Interaction Graph</h2>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="canvas-ig-bool" class="ig-canvas"></canvas>
+          </div>
+          <h3 style="font-size:0.88rem; margin:12px 0 4px;" data-i18n="circuitsBoolTitle">Boolean Elementary Circuits &amp; Type-1 Functionality</h3>
+          <ul id="circuits-bool-list" class="circuit-list"></ul>
+        </div>
+      </div>
+
+      <!-- 4-Method Quantitative Comparison Matrix -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <h2 data-i18n="cmpTitle">Quantitative Comparison Across Four Booleanization Methods</h2>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-i18n="cmpColMethod">Conversion Method</th>
+                <th data-i18n="cmpColStates">States</th>
+                <th data-i18n="cmpColEdges">STG Edges</th>
+                <th data-i18n="cmpColAttr">Stable / Cyclic</th>
+                <th data-i18n="cmpColSym">S-Symmetric</th>
+                <th data-i18n="cmpColStgHom">Full STG Hom. ψ̃</th>
+                <th data-i18n="cmpColAttrOk">Attractors Preserved</th>
+                <th data-i18n="cmpColLocalOk">No Spurious Local Edges</th>
+                <th data-i18n="cmpColType1Neg">Type-1 (−) Circuit States</th>
+              </tr>
+            </thead>
+            <tbody id="cmp-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Synthesized Boolean Expressions -->
+      <div class="card">
+        <div class="card-header">
+          <h2 data-i18n="formulaTitle">Synthesized Minimal Boolean Expressions (Quine–McCluskey DNF)</h2>
+          <div class="sim-toolbar" style="margin-bottom:0;">
+            <label class="slider-inline">
+              <input id="chk-admissible-care" type="checkbox">
+              <span data-i18n="chkAdmissibleCare">Treat non-admissible states (Bˡ \ Im b₀) as don't-cares</span>
+            </label>
+            <button id="btn-copy-bnet" class="btn" type="button" data-i18n="btnCopyBnet">Copy .bnet</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Variable</th>
+                <th>Minimal DNF (Mathematical)</th>
+                <th>BoolNet (.bnet) Syntax</th>
+              </tr>
+            </thead>
+            <tbody id="formula-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Custom Editor, Synthetic Generator & Client-Side Drag-and-Drop I/O -->
+    <section id="panel-custom" class="tab-panel">
+      <div class="dual-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2 data-i18n="ioUploadTitle">Client-Side File Import &amp; Export (100% Local in Browser)</h2>
+          </div>
+          <div id="dropzone" class="dropzone">
+            <p style="margin:0; font-weight:600;" data-i18n="dropPrompt">Drag &amp; drop a .tt, .bnet, .ginml, .zginml, or .json file here, or click to browse</p>
+            <input id="file-input" type="file" accept=".tt,.txt,.bnet,.ginml,.zginml,.json,.xml" style="display:none;">
+          </div>
+
+          <div class="field-group" style="margin-bottom:10px;">
+            <label for="custom-editor" data-i18n="editorLabel">Editable Network Definition (.tt or .bnet)</label>
+            <textarea id="custom-editor" class="code-editor" spellcheck="false"></textarea>
+          </div>
+          <div class="sim-toolbar">
+            <button id="btn-apply-editor" class="btn btn-primary" type="button" data-i18n="btnApplyEditor">Parse &amp; Load Network</button>
+          </div>
+          <div id="io-status" class="status-msg"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 data-i18n="genTitle">Synthetic Multilevel Regulatory Network Generator</h2>
+          </div>
+          <div class="gen-controls">
+            <div class="field-group">
+              <label for="gen-topology" data-i18n="genTopology">Regulatory Architecture</label>
+              <select id="gen-topology">
+                <option value="oscillator_ring" data-i18n="genTopoOsc">Negative-Feedback Oscillator Ring</option>
+                <option value="mutual_toggle" data-i18n="genTopoToggle">Mutual-Inhibition Multistable Switch</option>
+                <option value="threshold_cascade" data-i18n="genTopoCascade">Multi-Threshold Feedforward Cascade</option>
+                <option value="random_grid" data-i18n="genTopoRandom">Seeded Random Multilevel Dynamics</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label><span data-i18n="genGenes">Variables (n)</span>: <strong id="gen-genes-val">2</strong></label>
+              <input id="gen-genes" type="range" min="2" max="3" step="1" value="2">
+            </div>
+            <div class="field-group">
+              <label><span data-i18n="genMaxLevel">Max Threshold (m)</span>: <strong id="gen-level-val">2</strong></label>
+              <input id="gen-level" type="range" min="1" max="3" step="1" value="2">
+            </div>
+            <div class="field-group">
+              <label><span data-i18n="genSeed">Random Seed</span>: <strong id="gen-seed-val">7</strong></label>
+              <input id="gen-seed" type="range" min="1" max="50" step="1" value="7">
+            </div>
+          </div>
+          <button id="btn-generate" class="btn btn-primary" type="button" data-i18n="btnGenerate">Generate Multilevel Model</button>
+
+          <hr style="border:none; border-top:1px solid var(--border-light); margin:20px 0;">
+
+          <h3 style="font-size:0.95rem; margin:0 0 10px;" data-i18n="exportTitle">Download Converted Boolean Network</h3>
+          <div class="sim-toolbar">
+            <button id="btn-dl-tt" class="btn" type="button">Truth Table (.tt)</button>
+            <button id="btn-dl-bnet" class="btn" type="button">BoolNet (.bnet)</button>
+            <button id="btn-dl-ginml" class="btn" type="button">GINsim (.ginml)</button>
+            <button id="btn-dl-json" class="btn" type="button">JSON (.json)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Mathematical Formulation, Vector Scheme Diagram & Verified Citation -->
+    <section id="panel-theory" class="tab-panel">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <h2 data-i18n="theorySchemeTitle">End-to-End Conversion &amp; Verification Architecture</h2>
+        </div>
+        <figure class="scheme-figure">
+          <img src="./assets/scheme.svg" alt="Circuit-preserving multilevel-to-Boolean conversion pipeline">
+        </figure>
+      </div>
+
+      <div class="dual-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2 data-i18n="theoryProp1Title">1. Canonical Asymptotic &amp; Stepwise Functions (Proposition 1)</h2>
+          </div>
+          <p>For a multilevel system <span data-tex="f: M \to M"></span> on <span data-tex="M = \prod_{i=1}^n \{0, 1, \dots, m_i\}"></span>, the asynchronous unitary state transition graph <span data-tex="\Gamma(f)"></span> depends only on the sign of <span data-tex="f_i(y) - y_i"></span>. Two canonical representatives share the identical state transition graph <span data-tex="\Gamma(f) = \Gamma(\bar{f}) = \Gamma(\hat{f})"></span>:</p>
+          <div class="math-block" data-tex="\bar{f}_i(y) = \begin{cases} m_i & (f_i(y) > y_i) \\ y_i & (f_i(y) = y_i) \\ 0 & (f_i(y) < y_i), \end{cases} \qquad \hat{f}_i(y) = \begin{cases} y_i + 1 & (f_i(y) > y_i) \\ y_i & (f_i(y) = y_i) \\ y_i - 1 & (f_i(y) < y_i). \end{cases}" data-display="true"></div>
+          <p>Their local interaction graphs coincide on all inter-gene arrows (<span data-tex="i \neq j"></span>) and differ only in self-loops (<span data-tex="i = j"></span>).</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 data-i18n="theoryDef4Title">2. Symmetric Binarization &amp; S-Equivariance (Definition 4 &amp; Theorem 1)</h2>
+          </div>
+          <p>Let <span data-tex="l = m_1 + \dots + m_n"></span> and define the surjective Hamming-weight projection <span data-tex="\psi: \mathbb{B}^l \to M"></span> by <span data-tex="\psi_i(x) = \sum_{j=1}^{m_i} x_{i,j}"></span>. The binarization <span data-tex="\mathbb{B}(\bar{f}): \mathbb{B}^l \to \mathbb{B}^l"></span> is defined over the entire Boolean hypercube:</p>
+          <div class="math-block" data-tex="\mathbb{B}(\bar{f})_{i,j}(x) = \begin{cases} 0 & (\bar{f}_i(\psi(x)) < \psi_i(x)) \\ x_{i,j} & (\bar{f}_i(\psi(x)) = \psi_i(x)) \\ 1 & (\bar{f}_i(\psi(x)) > \psi_i(x)). \end{cases}" data-display="true"></div>
+          <p>Binarization establishes a bijection with monotone <span data-tex="\mathbb{S} = S_{m_1} \times \dots \times S_{m_n}"></span>-symmetric Boolean networks, eliminating non-admissible regions via parallel trajectories.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 data-i18n="theoryThm2Title">3. Attractor Surjection &amp; Local Circuits (Prop. 2, Thm. 2, Cor. 2)</h2>
+          </div>
+          <p>The projection <span data-tex="\tilde{\psi}: \Gamma(\mathbb{B}(\bar{f})) \twoheadrightarrow \Gamma(f)"></span> maps strongly connected components and attractors surjectively: stable states and cyclic attractors exist in <span data-tex="\Gamma(\mathbb{B}(\bar{f}))"></span> if and only if they exist in <span data-tex="\Gamma(f)"></span>. Moreover, at every Boolean state <span data-tex="x \in \mathbb{B}^l"></span>, variable grouping induces a surjective graph homomorphism of local signed interaction graphs:</p>
+          <div class="math-block" data-tex="G\mathbb{B}(\bar{f})(x) \twoheadrightarrow G\bar{f}(\psi(x))." data-display="true"></div>
+          <p>Consequently, if <span data-tex="\bar{f}"></span> admits no Type-1 functional negative circuit, neither does <span data-tex="\mathbb{B}(\bar{f})"></span>, yielding a 6-variable Boolean counter-example from the Richard–Comet multilevel model.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 data-i18n="theoryOtherTitle">4. Comparison with Van Ham (1979) and Tonello (2019)</h2>
+          </div>
+          <p>Let <span data-tex="(b_0)_i(k) = (1^k, 0^{m_i-k})"></span> be Van Ham's unary prefix embedding with admissible image <span data-tex="\mathrm{Im}(b_0) \subset \mathbb{B}^l"></span>, and <span data-tex="\pi_{\mathrm{VH}}(x)_i = \max\{k : x_{i,1}=\dots=x_{i,k}=1\}"></span>:</p>
+          <div class="math-block" data-tex="\begin{aligned} F_{\mathrm{ET}}(x) &= (b_0 \circ \hat{f} \circ \psi)(x), \\[4pt] (F_{\mathrm{VH}})_{i,k}(x) &= \bigl(x_{i,k-1} \land [f_i(\pi_{\mathrm{VH}}(x)) \ge k]\bigr) \lor x_{i,k+1}. \end{aligned}" data-display="true"></div>
+          <p>Tonello's <span data-tex="F_{\mathrm{ET}}"></span> restricts targets to <span data-tex="\mathrm{Im}(b_0)"></span> using stepwise <span data-tex="\hat{f}"></span>, preserving attractors and absence of local negative circuits with fewer STG arrows. By contrast, naive non-stepwise <span data-tex="b_0 \circ f \circ \psi"></span> (Straight) can lose cyclic attractors, and <span data-tex="F_{\mathrm{VH}}"></span> can introduce spurious local negative circuits outside <span data-tex="\mathrm{Im}(b_0)"></span>.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 data-i18n="citeTitle">Verified Citation, Python CLI Quickstart &amp; Open Data</h2>
+          <button id="btn-copy-bib" class="btn" type="button" data-i18n="btnCopyBib">Copy BibTeX</button>
+        </div>
+        <p><strong>Reference:</strong> Adrien Fauré and Shizuo Kaji, <em>A circuit-preserving mapping from multilevel to Boolean dynamics</em>, Journal of Theoretical Biology <strong>440</strong> (2018), 71–79. DOI: <a href="https://doi.org/10.1016/j.jtbi.2017.12.013" target="_blank" rel="noopener">10.1016/j.jtbi.2017.12.013</a></p>
+        <pre id="bibtex-block" class="code-pre">@article{FaureKaji2018,
+  author  = {Faur{\'e}, Adrien and Kaji, Shizuo},
+  title   = {A circuit-preserving mapping from multilevel to {Boolean} dynamics},
+  journal = {Journal of Theoretical Biology},
+  volume  = {440},
+  pages   = {71--79},
+  year    = {2018},
+  doi     = {10.1016/j.jtbi.2017.12.013}
+}</pre>
+        <p><strong>Python Package &amp; CLI Quickstart:</strong></p>
+        <pre class="code-pre">pip install git+https://github.com/shizuo-kaji/multi2boolean.git
+multi2boolean compare richard_comet_2010
+multi2boolean convert data/lambda_phage.tt -m faure-kaji -o phage_bool.bnet
+multi2boolean analyze data/p53_mdm2.tt</pre>
+        <p style="font-size:0.84rem; color:var(--ink-secondary); margin-bottom:0;">
+          <strong>Open Data &amp; Acknowledgments:</strong> All included benchmark models are deterministic mathematical and logical regulatory models from published literature. Partially supported by JST PRESTO Grant Number JPMJPR16E3, Japan. Consolidation and modernization of the research codebase, documentation, and interactive GitHub Pages visualization were carried out with the assistance of Google Gemini.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

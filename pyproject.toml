@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multi2boolean"
+version = "2.0.0"
+description = "Circuit-preserving conversion and dynamical/regulatory analysis between multilevel and Boolean gene regulatory networks"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Adrien Fauré" },
+  { name = "Shizuo Kaji", email = "skaji@imi.kyushu-u.ac.jp" },
+]
+keywords = [
+  "boolean-networks",
+  "multilevel-networks",
+  "gene-regulatory-networks",
+  "discrete-dynamical-systems",
+  "thomas-conjecture",
+  "ginsim",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+  "Topic :: Scientific/Engineering :: Mathematics",
+]
+dependencies = [
+  "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.7"]
+dev = ["pytest>=7.4"]
+all = ["matplotlib>=3.7", "pytest>=7.4"]
+
+[project.urls]
+Homepage = "https://shizuo-kaji.github.io/multi2boolean/"
+Repository = "https://github.com/shizuo-kaji/multi2boolean"
+Documentation = "https://shizuo-kaji.github.io/multi2boolean/"
+Paper = "https://doi.org/10.1016/j.jtbi.2017.12.013"
+
+[project.scripts]
+multi2boolean = "multi2boolean.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
